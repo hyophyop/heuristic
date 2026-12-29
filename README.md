@@ -1,0 +1,97 @@
+# Solver Discovery · v0.1.0
+
+반복해서 풀 문제를 Codex에 설명하면, **스킬**이 가설을 세우고 후보를 작성합니다. **Python 실행기**는 같은 개발 입력에서 후보를 비교하고, 선택한 코드만 새 조건에서 기준선과 함께 검증합니다. 검증을 통과하면 LLM 호출 없이 쓸 수 있는 `solver.py`와 평가 기록을 내보냅니다.
+
+## 시작하기
+
+Linux의 Debian/Ubuntu 계열 환경에서 Python 3.11 이상과 Bubblewrap, util-linux가 필요합니다. 사용자 네임스페이스와 `bwrap --disable-userns`를 지원해야 합니다. Python 패키지 의존성이나 API 키는 없습니다. 아래 명령은 저장소 루트에서 실행합니다.
+
+```bash
+git clone https://github.com/hyophyop/solver-discovery.git
+cd solver-discovery
+sudo apt-get install python3 bubblewrap util-linux
+python3 -m unittest -v
+```
+
+호스트의 `python3`와 격리 실행용 `/usr/bin/python3`를 모두 확인하세요. 일부 컨테이너나 사내 장비는 사용자 네임스페이스를 차단합니다. 이 경우 격리를 지원하는 별도의 Linux 환경을 사용하세요. 실행기는 격리를 우회하지 않습니다.
+
+### Codex로 사용하기
+
+저장소를 Codex에서 열고 [저장소 스킬](.agents/skills/solver-discovery/SKILL.md)을 호출하세요. 스킬이 목록에 없으면 저장소를 다시 열어 주세요.
+
+> $solver-discovery 작업 시간과 마감일로 총 지연 시간을 줄이는 우선순위 규칙을 찾아줘. 실행 시 미래에 들어올 작업 정보는 쓸 수 없어. 개발 평가는 기준선 포함 15회까지만 하고, 새로운 작업 수와 마감일 분포에서 검증해 줘.
+
+다른 프로젝트에서도 사용하려면 가상환경에 `python3 -m pip install .`로 CLI를 설치하고, `.agents/skills/solver-discovery/`를 대상 저장소의 `.agents/skills/` 아래로 복사하세요. CLI 명령은 `solver-discovery --help`입니다.
+
+### 터미널에서 자동 수식 탐색하기
+
+아래 예제는 선형 기준선에서 출발해 보정항 3개를 비교하고, 가장 좋은 구조의 계수 6개를 시험합니다. 개발 평가 10회 후 멈춥니다. 이 탐색기는 별도의 LLM을 사용하지 않습니다.
+
+```bash
+python3 -m examples.formula.search runs/search
+python3 -m solver_discovery list runs/search
+```
+
+제공된 예제와 기본 시드에서는 후보 6이 선택됩니다. 실제로 출력된 ID와 코드를 확인한 뒤 진행하세요. 검증은 실험당 한 번만 가능합니다.
+
+```bash
+cat runs/search/candidates/6.py
+python3 -m solver_discovery freeze runs/search 6
+python3 -m solver_discovery validate runs/search
+python3 -m solver_discovery export runs/search exports/formula
+```
+
+검토한 예제 해결기는 별도 프로그램에서 다음처럼 호출할 수 있습니다.
+
+```python
+from exports.formula.solver import solve
+
+print(solve(-2))  # -6.0
+```
+
+### 직접 만든 후보 비교하기
+
+```bash
+python3 -m solver_discovery init examples/scheduling runs/jobs --budget 8 --timeout 5 --memory-mb 128
+python3 -m solver_discovery try runs/jobs examples/scheduling/shortest.py --parent 0 --hypothesis "짧은 작업 우선으로 대기 시간을 줄인다"
+python3 -m solver_discovery list runs/jobs
+python3 -m solver_discovery freeze runs/jobs 1
+python3 -m solver_discovery validate runs/jobs
+python3 -m solver_discovery export runs/jobs exports/jobs
+```
+
+실험 폴더와 내보내기 폴더는 새 경로를 사용합니다. 실패한 후보도 예산에 포함합니다. CLI 종료 코드 0은 명령 성공, 1은 후보 오류 또는 검증 실패, 2는 잘못된 설정이나 허용되지 않는 상태 전환입니다.
+
+## 새 문제 추가하기
+
+[문제 명세와 탐색 가이드](.agents/skills/solver-discovery/references/protocol.md)를 참고해 한 폴더에 두 파일을 만드세요.
+
+| 파일 | 역할 |
+|---|---|
+| `task.py` | 신뢰할 수 있는 평가기. `cases(split, seed)`가 조건 이름·입력·정답을 생성하고 `loss(x, target, prediction)`이 유한한 비음수 손실을 반환합니다. 제약 위반 시 `ValueError`를 발생시킵니다. |
+| `baseline.py` | 기준선 0번. 모든 후보는 표준 라이브러리만 쓰는 단일 파일이며 `solve(x)`로 JSON 호환 값을 반환합니다. |
+
+`task.py`에 허용 평균 손실 `MAX_MEAN`, 허용 최악 조건군 평균 손실 `MAX_GROUP`, 적용 범위와 재검증 조건 `SCOPE`를 미리 작성합니다. 개발 입력은 고정 시드로 재생성합니다. 검증은 동결 후 생성한 새 시드와 `holdout` 조건을 사용합니다.
+
+| 예제 | 비교 대상 | 개발 → 검증에서 바뀌는 조건 |
+|---|---|---|
+| [수식 회귀](examples/formula/) | 선형 기준선과 부호를 고려한 보정항 | 큰 입력 구간의 절댓값 1~3 → 3~10 |
+| [단일 기계 스케줄링](examples/scheduling/) | 입력 순서와 최단 작업 우선 규칙 | 작업 수 4·12 → 16·48 |
+| [제어기 이득 선택](examples/control/) | 고정 이득 0.2와 1.0 | 구동기 이득 0.85~1.15 → 0.6~0.85 또는 1.15~1.4 |
+
+세 예제는 공개된 합성 문제입니다. 수식 예제는 제한된 탐색 공간에서 후보를 생성합니다. 나머지 두 예제는 직접 작성한 후보를 비교합니다. 실제 환경에서의 일반화나 새로운 알고리즘 발견을 입증하지 않습니다.
+
+## 결과 읽기
+
+- `trials.jsonl`과 `candidates/`에 부모 ID, 가설, 코드, 해시, 입력별 손실, 최악 사례 인덱스와 실행 오류를 기록합니다. `list`는 평균 손실·최악 조건군 손실·소스 바이트·배치 시간에서 다른 후보가 모든 면에서 같거나 더 좋고 최소 한 면에서 더 나은 경우를 제외한 Pareto 후보를 표시합니다.
+- `batch_ms`는 격리 환경 시작과 통신이 포함된 단일 배치 경과 시간입니다. 배포 시의 호출당 지연시간은 별도로 측정하세요. `bytes`에는 Python과 라이브러리가 포함되지 않습니다.
+- `freeze`는 원장과 선택한 코드, 평가 설정을 고정합니다. `validate`는 실행 전에 `attempt.json`을 생성합니다. 중단되거나 실패해도 기회가 소진됩니다. 재탐색할 때는 새 실험과 독립적인 검증 조건을 사용하세요.
+- `validation.json`의 `paired_delta`는 동일 입력에서 계산한 후보 손실과 기준선 손실의 차이 평균입니다. 음수면 개선입니다. 두 손실 한도를 모두 충족하고 기준선 평균보다 나쁘지 않아야 통과합니다.
+- `export`는 검증된 `solver.py`와 `manifest.json`을 저장합니다. 적용 범위와 의존성을 검토하고 재현용으로 원래 실험 폴더를 보존하세요. 실험 및 출력 폴더는 기본적으로 Git에서 제외합니다.
+
+## 신뢰 경계와 한계
+
+- **평가기와 탐색 스크립트는 호스트에서 실행합니다.** 직접 검토한 코드만 사용하세요. 후보는 별도 네임스페이스에서 프로젝트 파일, 호스트 환경 변수, 외부 네트워크 없이 실행합니다. 읽기 전용 시스템 라이브러리, Python과 입력 배치를 제공하며 시간·주소 공간·출력 크기(스트림당 1 MiB)를 제한합니다. 적대적 코드에 대한 완전한 격리는 보장하지 않습니다.
+- 한 후보가 배치 전체를 한 프로세스에서 처리합니다. 입력 간 상태 공유와 순서 의존성을 따로 점검하세요. 내보낸 코드를 직접 호출하면 격리되지 않습니다.
+- 로컬 원장과 해시는 실수로 인한 변경을 감지합니다. 파일 소유자의 조작이나 다른 실험에서의 검증 데이터 재사용까지 방지하지 않습니다. 실제 데이터의 누출, 그룹 중복, 시계열 경계와 시뮬레이터 타당성은 과제 설계자가 확인해야 합니다.
+- v0.1은 후보 수와 배치별 자원을 관리합니다. LLM 비용, 전체 연구 시간, 다중 프로세스 분산 탐색, 범용 온라인 제어 루프와 중앙 레지스트리는 포함하지 않습니다.
