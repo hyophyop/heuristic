@@ -16,7 +16,9 @@
 
 > $heuristic 시뮬레이터 속 로봇 손이 떨어지는 펜을 잡고 60초 동안 떨어뜨리지 않으면서 10바퀴 이상 돌리게 해줘. 처음 한 번만 펜을 볼 수 있어. 더 굵은 펜으로도 시험해 줘.
 
-[두 요청이 어떤 프로그램으로 이어질 수 있는지 보기](.agents/skills/heuristic/references/protocol.md) · 공개 연구의 154바이트 분류기와 365바이트 제어기를 살펴봅니다. MNIST 데이터와 로봇 손 시뮬레이터는 별도로 준비해야 합니다.
+두 요청 모두 **실제 탐색을 실행합니다.** Codex가 필요한 패키지를 준비하고, 실행기가 공개 데이터를 받아 후보를 비교합니다. MNIST는 특징과 분류 가중치를 학습합니다. 로봇 손은 공개된 자세 8개를 활용해 펜을 잡는 시작 시점을 CPU MuJoCo에서 최적화합니다. 검증을 통과하면 실험 폴더의 `export/solver.py`가 결과물입니다.
+
+[실행 조건과 결과 읽기](.agents/skills/heuristic/references/recipes.md) · [공개 연구와 접근 방식 살펴보기](.agents/skills/heuristic/references/protocol.md)
 
 **이 저장소의 예제로 바로 시작하려면**
 
@@ -26,7 +28,7 @@
 
 ## 실행 환경
 
-Linux의 Debian/Ubuntu 계열 환경에서 Python 3.11 이상과 Bubblewrap, util-linux가 필요합니다. 사용자 네임스페이스와 `bwrap --disable-userns`를 지원해야 합니다. Python 패키지 의존성이나 API 키는 없습니다. 아래 명령은 저장소 루트에서 실행합니다.
+Linux의 Debian/Ubuntu 계열 환경에서 Python 3.11 이상과 Bubblewrap, util-linux가 필요합니다. 사용자 네임스페이스와 `bwrap --disable-userns`를 지원해야 합니다. 기본 실행기는 Python 표준 라이브러리만 사용합니다. MNIST와 로봇 손에는 선택 의존성이 필요합니다. 두 실험 모두 API 키나 GPU가 필요하지 않습니다. 아래 명령은 저장소 루트에서 실행합니다.
 
 ```bash
 git clone https://github.com/hyophyop/heuristic.git
@@ -38,6 +40,17 @@ python3 -m unittest -v
 호스트의 `python3`와 격리 실행용 `/usr/bin/python3`를 모두 확인하세요. 일부 컨테이너나 사내 장비는 사용자 네임스페이스를 차단합니다. 이 경우 격리를 지원하는 별도의 Linux 환경을 사용하세요. 실행기는 격리를 우회하지 않습니다.
 
 다른 프로젝트에서도 사용하려면 가상환경에 `python3 -m pip install .`로 CLI를 설치하고, `.agents/skills/heuristic/`를 대상 저장소의 `.agents/skills/` 아래로 복사하세요. CLI 명령은 `heuristic --help`입니다.
+
+### 같은 탐색을 터미널에서 재현하기
+
+Codex로 요청하면 아래 절차도 에이전트가 처리합니다. 직접 실행할 때는 Python 3.12 환경을 권장합니다. 기존 결과를 덮어쓰지 않도록 매번 새 폴더를 지정하세요.
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -e '.[mnist,pen]'
+OPENBLAS_NUM_THREADS=1 .venv/bin/heuristic discover mnist runs/mnist
+.venv/bin/heuristic discover pen runs/hand --seed 314 --drops 24
+```
 
 ### 터미널에서 자동 수식 탐색하기
 
@@ -87,7 +100,7 @@ python3 -m heuristic export runs/jobs exports/jobs
 | `task.py` | 신뢰할 수 있는 평가기. `cases(split, seed)`가 조건 이름·입력·정답을 생성하고 `loss(x, target, prediction)`이 유한한 비음수 손실을 반환합니다. 제약 위반 시 `ValueError`를 발생시킵니다. |
 | `baseline.py` | 기준선 0번. 모든 후보는 표준 라이브러리만 쓰는 단일 파일이며 `solve(x)`로 JSON 호환 값을 반환합니다. |
 
-`task.py`에 허용 평균 손실 `MAX_MEAN`, 허용 최악 조건군 평균 손실 `MAX_GROUP`, 적용 범위와 재검증 조건 `SCOPE`를 미리 작성합니다. 개발 입력은 고정 시드로 재생성합니다. 검증은 동결 후 생성한 새 시드와 `holdout` 조건을 사용합니다.
+`task.py`에 허용 평균 손실 `MAX_MEAN`, 허용 최악 조건군 평균 손실 `MAX_GROUP`, 적용 범위와 재검증 조건 `SCOPE`를 미리 작성합니다. 개발 입력은 고정 시드로 재생성합니다. 검증은 동결 후 `holdout` 조건을 사용합니다. 로봇 손은 새 낙하 시드를 생성하고 MNIST는 고정된 검증 이미지를 사용합니다.
 
 | 예제 | 비교 대상 | 개발 → 검증에서 바뀌는 조건 |
 |---|---|---|

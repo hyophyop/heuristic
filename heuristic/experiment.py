@@ -58,13 +58,18 @@ def experiment(root):
 
 
 def score(task, cases, predictions):
+    try:
+        if "batch_loss" in task:
+            values, details = task["batch_loss"](cases, predictions)
+        else:
+            values = [task["loss"](x, target, prediction)
+                      for (_, x, target), prediction in zip(cases, predictions, strict=True)]
+            details = None
+    except ValueError as exc:
+        raise runner.RunError(f"invalid prediction: {exc}") from exc
     groups = defaultdict(list)
     losses = []
-    for (group, x, target), prediction in zip(cases, predictions, strict=True):
-        try:
-            loss = task["loss"](x, target, prediction)
-        except ValueError as exc:
-            raise runner.RunError(f"invalid prediction: {exc}") from exc
+    for (group, _, _), loss in zip(cases, values, strict=True):
         if type(loss) not in (int, float) or not math.isfinite(loss) or loss < 0:
             raise ValueError("Task loss must be finite and nonnegative")
         groups[group].append(loss)
@@ -74,7 +79,7 @@ def score(task, cases, predictions):
     return dict(n=len(losses), mean=statistics.mean(losses), groups=averages,
                 worst_group=max(averages.values()), worst_cases=[
                     dict(index=i, group=cases[i][0], loss=losses[i]) for i in worst
-                ], losses=losses)
+                ], losses=losses, **({"episodes": details} if details is not None else {}))
 
 
 def frontier(rows):

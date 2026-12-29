@@ -9,6 +9,10 @@ description = "Compare executable Python solvers on paired inputs and validate a
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+mnist = ["numpy==2.2.6"]
+pen = ["numpy==2.2.6", "mujoco==3.15.0"]
+
 [project.scripts]
 heuristic = "heuristic.cli:main"
 

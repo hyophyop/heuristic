@@ -13,6 +13,30 @@ A request such as “$heuristic MNIST 손글씨를 읽는 가장 작은 프로�
 
 Distinguish finding an original solution from reproducing a published one. For a fresh search, derive hypotheses from the problem and development failures. Avoid published policies, weights and test results. For explanations or reproduction requests, see [the illustrated examples](references/protocol.md), which disclose published solutions. Do not treat them as mandatory designs or results of this project.
 
+## Run the two built-in experiments
+
+When the user asks to find, train, try or evaluate a solver for MNIST or the simulated pen-catching hand, run the matching recipe end to end. Use the general procedure below for other problems. If both are requested, run both. For an explanation alone, do not start a run.
+
+1. Check the problem and constraints. The digit search tries small quantized classifiers, targeting ≥95% on both original and right-shifted digits. The pen search **reuses published poses and the phase model family** and optimizes the starting phase against actual MuJoCo trials. State this upfront. If independent from-scratch control is required, do not use this warm start. If a target, data source or budget differs, adapt the task and selection criteria before running.
+2. Work from the repository root. On Linux use Python 3.12 and a local virtual environment. Check Bubblewrap first. Install only the requested extra. Choose a fresh output directory for each run. In a project with Heuristic already installed, use that installation with the appropriate extras.
+3. Run the matching commands yourself. The CLI fetches and verifies assets, evaluates candidates, freezes one, validates it once and exports on success. Allow several minutes on CPU. Do not run a second validation or silently switch to synthetic examples.
+
+```sh
+# Create the environment once if needed.
+python3.12 -m venv .venv
+
+# MNIST
+.venv/bin/python -m pip install -e '.[mnist]'
+OPENBLAS_NUM_THREADS=1 .venv/bin/python -m heuristic discover mnist runs/mnist
+
+# Robot hand
+.venv/bin/python -m pip install -e '.[pen]'
+.venv/bin/python -m heuristic discover pen runs/hand --drops 24
+```
+
+4. Inspect `report.json`, `trials.jsonl`, `validation.json` and, on success, `export/solver.py` and `export/manifest.json`. Report measured baseline and candidate results by group, denominators, code size, search scope and limitations. Count each digit and its shifted version as paired observations. The public benchmark and the fixed reserved set are reused across runs. Hand results concern simulation only. Report transfer on the thicker pen separately.
+5. Deliver the actual solver and evidence. If the command failed, diagnose it from the logs. Keep failed attempts and do not present them as passing. See [the recipe details](references/recipes.md) for inputs, thresholds and constraints.
+
 ## 1. Define the experiment
 
 - Look for a compatible existing solver, its scope and failure evidence. Re-evaluate it on this task before reusing it.

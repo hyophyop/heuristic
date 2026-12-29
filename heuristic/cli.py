@@ -8,6 +8,12 @@ from .experiment import experiment, frontier, init
 def parser():
     app = argparse.ArgumentParser(prog="heuristic")
     commands = app.add_subparsers(dest="command", required=True)
+    discover = commands.add_parser("discover", help="search, freeze, validate and export a real task")
+    discover.add_argument("problem", choices=("mnist", "pen"))
+    discover.add_argument("run", type=Path)
+    discover.add_argument("--assets", type=Path, default=Path.home()/".cache"/"heuristic")
+    discover.add_argument("--seed", type=int, default=42)
+    discover.add_argument("--drops", type=int, default=16, help="pen holdout drops per diameter")
     start = commands.add_parser("init", help="snapshot a trusted task and evaluate baseline 0")
     start.add_argument("task", type=Path)
     start.add_argument("run", type=Path)
@@ -32,6 +38,9 @@ def parser():
 
 
 def dispatch(args):
+    if args.command == "discover":
+        from .discover import discover
+        return discover(args.problem, args.run, args.assets, args.seed, args.drops)
     if args.command == "init":
         return init(args.task, args.run, args.budget, args.timeout, args.memory_mb, args.seed)
     with experiment(args.run) as exp:
