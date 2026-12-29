@@ -3,14 +3,14 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "solver-discovery"
+name = "heuristic"
 version = "0.1.0"
 description = "Compare executable Python solvers on paired inputs and validate a frozen candidate."
 requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]
-solver-discovery = "solver_discovery.cli:main"
+heuristic = "heuristic.cli:main"
 
 [tool.setuptools]
-packages = ["solver_discovery"]
+packages = ["heuristic"]

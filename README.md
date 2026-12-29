@@ -1,4 +1,6 @@
-# Solver Discovery · v0.1.0
+# Heuristic
+
+*Discover executable solvers through iterative experimentation.*
 
 반복해서 풀 문제를 Codex에 설명하면, **스킬**이 가설을 세우고 후보를 작성합니다. **Python 실행기**는 같은 개발 입력에서 후보를 비교하고, 선택한 코드만 새 조건에서 기준선과 함께 검증합니다. 검증을 통과하면 LLM 호출 없이 쓸 수 있는 `solver.py`와 평가 기록을 내보냅니다.
 
@@ -7,8 +9,8 @@
 Linux의 Debian/Ubuntu 계열 환경에서 Python 3.11 이상과 Bubblewrap, util-linux가 필요합니다. 사용자 네임스페이스와 `bwrap --disable-userns`를 지원해야 합니다. Python 패키지 의존성이나 API 키는 없습니다. 아래 명령은 저장소 루트에서 실행합니다.
 
 ```bash
-git clone https://github.com/hyophyop/solver-discovery.git
-cd solver-discovery
+git clone https://github.com/hyophyop/heuristic.git
+cd heuristic
 sudo apt-get install python3 bubblewrap util-linux
 python3 -m unittest -v
 ```
@@ -17,11 +19,11 @@ python3 -m unittest -v
 
 ### Codex로 사용하기
 
-저장소를 Codex에서 열고 [저장소 스킬](.agents/skills/solver-discovery/SKILL.md)을 호출하세요. 스킬이 목록에 없으면 저장소를 다시 열어 주세요.
+저장소를 Codex에서 열고 [저장소 스킬](.agents/skills/heuristic/SKILL.md)을 호출하세요. 스킬이 목록에 없으면 저장소를 다시 열어 주세요.
 
-> $solver-discovery 작업 시간과 마감일로 총 지연 시간을 줄이는 우선순위 규칙을 찾아줘. 실행 시 미래에 들어올 작업 정보는 쓸 수 없어. 개발 평가는 기준선 포함 15회까지만 하고, 새로운 작업 수와 마감일 분포에서 검증해 줘.
+> $heuristic 작업 시간과 마감일로 총 지연 시간을 줄이는 우선순위 규칙을 찾아줘. 실행 시 미래에 들어올 작업 정보는 쓸 수 없어. 개발 평가는 기준선 포함 15회까지만 하고, 새로운 작업 수와 마감일 분포에서 검증해 줘.
 
-다른 프로젝트에서도 사용하려면 가상환경에 `python3 -m pip install .`로 CLI를 설치하고, `.agents/skills/solver-discovery/`를 대상 저장소의 `.agents/skills/` 아래로 복사하세요. CLI 명령은 `solver-discovery --help`입니다.
+다른 프로젝트에서도 사용하려면 가상환경에 `python3 -m pip install .`로 CLI를 설치하고, `.agents/skills/heuristic/`를 대상 저장소의 `.agents/skills/` 아래로 복사하세요. CLI 명령은 `heuristic --help`입니다.
 
 ### 터미널에서 자동 수식 탐색하기
 
@@ -29,16 +31,16 @@ python3 -m unittest -v
 
 ```bash
 python3 -m examples.formula.search runs/search
-python3 -m solver_discovery list runs/search
+python3 -m heuristic list runs/search
 ```
 
 제공된 예제와 기본 시드에서는 후보 6이 선택됩니다. 실제로 출력된 ID와 코드를 확인한 뒤 진행하세요. 검증은 실험당 한 번만 가능합니다.
 
 ```bash
 cat runs/search/candidates/6.py
-python3 -m solver_discovery freeze runs/search 6
-python3 -m solver_discovery validate runs/search
-python3 -m solver_discovery export runs/search exports/formula
+python3 -m heuristic freeze runs/search 6
+python3 -m heuristic validate runs/search
+python3 -m heuristic export runs/search exports/formula
 ```
 
 검토한 예제 해결기는 별도 프로그램에서 다음처럼 호출할 수 있습니다.
@@ -52,19 +54,19 @@ print(solve(-2))  # -6.0
 ### 직접 만든 후보 비교하기
 
 ```bash
-python3 -m solver_discovery init examples/scheduling runs/jobs --budget 8 --timeout 5 --memory-mb 128
-python3 -m solver_discovery try runs/jobs examples/scheduling/shortest.py --parent 0 --hypothesis "짧은 작업 우선으로 대기 시간을 줄인다"
-python3 -m solver_discovery list runs/jobs
-python3 -m solver_discovery freeze runs/jobs 1
-python3 -m solver_discovery validate runs/jobs
-python3 -m solver_discovery export runs/jobs exports/jobs
+python3 -m heuristic init examples/scheduling runs/jobs --budget 8 --timeout 5 --memory-mb 128
+python3 -m heuristic try runs/jobs examples/scheduling/shortest.py --parent 0 --hypothesis "짧은 작업 우선으로 대기 시간을 줄인다"
+python3 -m heuristic list runs/jobs
+python3 -m heuristic freeze runs/jobs 1
+python3 -m heuristic validate runs/jobs
+python3 -m heuristic export runs/jobs exports/jobs
 ```
 
 실험 폴더와 내보내기 폴더는 새 경로를 사용합니다. 실패한 후보도 예산에 포함합니다. CLI 종료 코드 0은 명령 성공, 1은 후보 오류 또는 검증 실패, 2는 잘못된 설정이나 허용되지 않는 상태 전환입니다.
 
 ## 새 문제 추가하기
 
-[문제 명세와 탐색 가이드](.agents/skills/solver-discovery/references/protocol.md)를 참고해 한 폴더에 두 파일을 만드세요.
+[문제 명세와 탐색 가이드](.agents/skills/heuristic/references/protocol.md)를 참고해 한 폴더에 두 파일을 만드세요.
 
 | 파일 | 역할 |
 |---|---|

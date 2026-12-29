@@ -6,7 +6,7 @@ from .experiment import experiment, frontier, init
 
 
 def parser():
-    app = argparse.ArgumentParser(prog="solver-discovery")
+    app = argparse.ArgumentParser(prog="heuristic")
     commands = app.add_subparsers(dest="command", required=True)
     start = commands.add_parser("init", help="snapshot a trusted task and evaluate baseline 0")
     start.add_argument("task", type=Path)

@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from solver_discovery.experiment import experiment, init
+from heuristic.experiment import experiment, init
 
 
 def discover(root):

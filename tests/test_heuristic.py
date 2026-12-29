@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 from examples.formula.search import discover
-from solver_discovery import runner
-from solver_discovery.experiment import digest, experiment, frontier, init, read
+from heuristic import runner
+from heuristic.experiment import digest, experiment, frontier, init, read
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 GOOD = (EXAMPLES / "formula/signed.py").read_text()

@@ -1,9 +1,9 @@
 ---
-name: solver-discovery
+name: heuristic
 description: Discover, compare and validate reusable Python solvers for measurable repeated tasks. Use for heuristic learning, symbolic formula search, algorithm or policy discovery, or requests to find a low-cost executable alternative to repeated inference. 반복 실행할 수식·휴리스틱·제어 정책·알고리즘을 실험으로 탐색하고 검증할 때 사용한다.
 ---
 
-# Solver Discovery
+# Heuristic
 
 Deliver a small executable solver and evidence of when it works. Use the user's language. Never claim an experimental result without running it.
 
@@ -13,16 +13,16 @@ Deliver a small executable solver and evidence of when it works. Use the user's 
 - Specify the deployment input, forbidden information, output, units, hard constraints, objective, baseline, expected reuse count and search budget. Identify distribution shifts that would make a success meaningful. If success cannot be measured yet, design a test first.
 - Read [the task contract and search guide](references/protocol.md). Start from the nearest example in the repository. Create a new task directory with a reviewed, self-contained `task.py` and a simple `baseline.py`. The evaluator runs on the host. Never run an unreviewed task or import a proposed solver on the host.
 - Precommit loss thresholds and group tests. Reserve unseen inputs. Keep existing test data, secrets, target values and simulation internals out of the candidate inputs. Disclose if the rule or benchmark is public.
-- Check Linux, `bwrap`, `prlimit` and `/usr/bin/python3`. Use `python3 -m solver_discovery` in the repo or installed `solver-discovery`. If isolation fails, report the missing dependency. Do not fall back to unrestricted evaluation.
+- Check Linux, `bwrap`, `prlimit` and `/usr/bin/python3`. Use `python3 -m heuristic` in the repo or installed `heuristic`. If isolation fails, report the missing dependency. Do not fall back to unrestricted evaluation.
 
 ## 2. Search on development data
 
 Use a fresh run directory. Replace uppercase placeholders. The baseline consumes slot 0.
 
 ```sh
-python3 -m solver_discovery init TASK RUN --budget 20 --timeout 5 --memory-mb 256
-python3 -m solver_discovery try RUN SOURCE.py --parent 0 --hypothesis "mechanism and expected change"
-python3 -m solver_discovery list RUN
+python3 -m heuristic init TASK RUN --budget 20 --timeout 5 --memory-mb 256
+python3 -m heuristic try RUN SOURCE.py --parent 0 --hypothesis "mechanism and expected change"
+python3 -m heuristic list RUN
 ```
 
 - Fix evaluator defects in a new run. Never silently change a running task, ledger, threshold or split.
@@ -35,9 +35,9 @@ python3 -m solver_discovery list RUN
 Review the chosen code for batch leakage, hidden state, unsafe behavior, dependence on the evaluator and unexplained constants. Confirm constraints. Choose ID from development evidence only.
 
 ```sh
-python3 -m solver_discovery freeze RUN ID
-python3 -m solver_discovery validate RUN
-python3 -m solver_discovery export RUN DEST
+python3 -m heuristic freeze RUN ID
+python3 -m heuristic validate RUN
+python3 -m heuristic export RUN DEST
 ```
 
 - A failed or interrupted validation consumes the attempt. Do not remove the attempt marker. For another research round, use fresh independent conditions, document previous exposure and start a new run.
