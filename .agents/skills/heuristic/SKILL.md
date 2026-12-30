@@ -17,7 +17,7 @@ Distinguish finding an original solution from reproducing a published one. For a
 
 When the user asks to find, train, try or evaluate a solver for MNIST or the simulated pen-catching hand, run the matching recipe end to end. Use the general procedure below for other problems. If both are requested, run both. For an explanation alone, do not start a run.
 
-1. Check the problem and constraints. The digit search tries small quantized classifiers, targeting ≥95% on both original and right-shifted digits. The pen search **reuses published poses and the phase model family** and optimizes the starting phase against actual MuJoCo trials. State this upfront. If independent from-scratch control is required, do not use this warm start. If a target, data source or budget differs, adapt the task and selection criteria before running.
+1. Check the problem and constraints. The digit search tries small quantized classifiers, targeting ≥95% on both original and right-shifted digits. For pen spinning, run fresh evolution using only the verified physical scene. Never load reference code, precomputed poses, cached candidates, old experiment logs or hand-authored starting trajectories. Disclose the periodic motion prior, simulation-only evaluation and any prior exposure to reference solutions. Never substitute a published controller when search fails. If a target, data source or budget differs, adapt the task and selection criteria before running.
 2. Work from the repository root. On Linux use Python 3.12 and a local virtual environment. Check Bubblewrap first. Install only the requested extra. Choose a fresh output directory for each run. In a project with Heuristic already installed, use that installation with the appropriate extras.
 3. Run the matching commands yourself. The CLI fetches and verifies assets, evaluates candidates, freezes one, validates it once and exports on success. Allow several minutes on CPU. Do not run a second validation or silently switch to synthetic examples.
 
@@ -31,15 +31,15 @@ OPENBLAS_NUM_THREADS=1 .venv/bin/python -m heuristic discover mnist runs/mnist
 
 # Robot hand
 .venv/bin/python -m pip install -e '.[pen]'
-.venv/bin/python -m heuristic discover pen runs/hand --drops 24
+.venv/bin/python -m heuristic discover pen runs/hand --generations 48 --drops 12
 ```
 
-4. Inspect `report.json`, `trials.jsonl`, `validation.json` and, on success, `export/solver.py` and `export/manifest.json`. Report measured baseline and candidate results by group, denominators, code size, search scope and limitations. Count each digit and its shifted version as paired observations. The public benchmark and the fixed reserved set are reused across runs. Hand results concern simulation only. Report transfer on the thicker pen separately.
+4. Inspect `report.json`, `trials.jsonl`, `validation.json` and, on success, `export/solver.py` and `export/manifest.json`. Report measured baseline and candidate results by group, denominators, code size, search scope and limitations. Count each digit and its shifted version as paired observations. The public benchmark and the fixed reserved set are reused across runs. Hand results concern simulation only. Report contacts, retention, winding and full successes separately for each thickness, mass, friction and camera condition. Include the count of short training simulations. A high short-horizon reward is insufficient for success. If the frozen policy failed, report the failed result, never deliver a development candidate as a validated solver.
 5. Deliver the actual solver and evidence. If the command failed, diagnose it from the logs. Keep failed attempts and do not present them as passing. See [the recipe details](references/recipes.md) for inputs, thresholds and constraints.
 
 ## 1. Define the experiment
 
-- Look for a compatible existing solver, its scope and failure evidence. Re-evaluate it on this task before reusing it.
+- Unless the task requires fresh discovery, look for a compatible existing solver, its scope and failure evidence. Re-evaluate it on this task before reusing it.
 - Specify the deployment input, forbidden information, output, units, hard constraints, objective, baseline, expected reuse count and search budget. Identify distribution shifts that would make a success meaningful. If success cannot be measured yet, design a test first.
 - Read [the internal runner contract](references/runner.md). Check which data, runtime and simulator dependencies are available. For classification, keep training and scoring separate. For simulation, let the trusted evaluator execute a compact plan returned by the candidate and observe its trajectory. If the current runner cannot express the problem, build an appropriate isolated adapter or explain the exact blocker. Create a new task directory with a reviewed, self-contained `task.py` and a simple `baseline.py`. The evaluator runs on the host. Never run an unreviewed task or import a proposed solver on the host.
 - Precommit loss thresholds and group tests. Reserve unseen inputs. Keep existing test data, secrets, target values and simulation internals out of the candidate inputs. Disclose if the rule or benchmark is public.

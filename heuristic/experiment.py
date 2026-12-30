@@ -7,6 +7,7 @@ import math
 import runpy
 import secrets
 import statistics
+import time
 from collections import defaultdict
 from contextlib import contextmanager
 from pathlib import Path
@@ -55,6 +56,46 @@ def experiment(root):
     with (root / "trials.jsonl").open("r+", encoding="utf-8") as ledger:
         fcntl.flock(ledger, fcntl.LOCK_EX)
         yield Experiment(root, ledger)
+
+
+def check_disjoint(dev, holdout, identity):
+    """Use original sample identity, even when transformations or groups differ."""
+    seen = {identity(case) for case in dev}
+    if any(identity(case) in seen for case in holdout):
+        raise ValueError("Development and holdout identities overlap")
+
+
+def grouped_comparison(cases, baseline, candidate):
+    """Within-group paired differences with a bounded, distribution-free 95% interval."""
+    groups = defaultdict(list)
+    for case, a, b in zip(cases, baseline, candidate, strict=True):
+        groups[case[0]].append(b - a)
+    results = {}
+    for name, ds in groups.items():
+        n = len(ds)
+        delta = statistics.mean(ds)
+        # Hoeffding for independent pairs, each difference in [-1, 1].
+        radius = math.sqrt(2 * math.log(40) / n)
+        results[name] = dict(n=n, wins=sum(x < 0 for x in ds), losses=sum(x > 0 for x in ds),
+                             loss_delta=delta, delta_interval=[max(-1, delta-radius), min(1, delta+radius)])
+    return results
+
+
+def run_checked(source, inputs, timeout, memory, chunk, verify):
+    def predict(data, batch):
+        predictions, ms = [], 0
+        for i in range(0, len(data), batch):
+            output, elapsed = runner.run(source, data[i:i+batch], timeout, memory)
+            predictions.extend(output)
+            ms += elapsed
+        return predictions, ms
+
+    predictions, ms = predict(inputs, chunk)
+    if verify:
+        reverse, _ = predict(inputs[::-1], max(1, chunk//2))
+        if json.dumps(predictions, sort_keys=True) != json.dumps(reverse[::-1], sort_keys=True):
+            raise runner.RunError("Prediction changed with input order or batch size")
+    return predictions, ms
 
 
 def score(task, cases, predictions):
@@ -126,10 +167,14 @@ class Experiment:
             raise ValueError("Candidate changed")
         return path.read_text(encoding="utf-8")
 
-    def evaluate(self, source, cases):
-        outputs, elapsed = runner.run(source, [x for _, x, _ in cases],
-                                      self.cfg["timeout"], self.cfg["memory_mb"])
-        return dict(score(self.task, cases, outputs), batch_ms=elapsed)
+    def evaluate(self, source, cases, verify=False):
+        inputs = [x for _, x, _ in cases]
+        outputs, elapsed = run_checked(source, inputs, self.cfg["timeout"], self.cfg["memory_mb"],
+                                       self.task.get("BATCH", len(inputs)),
+                                       verify and self.task.get("VERIFY_ORDER", False))
+        start = time.monotonic()
+        metrics = score(self.task, cases, outputs)
+        return dict(metrics, batch_ms=elapsed, scoring_ms=round(1000*(time.monotonic()-start), 3))
 
     def trial(self, source, hypothesis, parent):
         if (self.root / "frozen.json").exists():
@@ -188,11 +233,16 @@ class Experiment:
         cases, key = self.cases("holdout", seed)
         if key == self.rows[0]["cases_hash"]:
             raise ValueError("Holdout matches development set")
+        if "identity" in self.task:
+            dev, _ = self.cases("dev", self.cfg["seed"])
+            check_disjoint(dev, cases, self.task["identity"])
         result = dict(frozen=frozen, seed=seed, cases_hash=key, split="holdout", passed=False)
         try:
-            base = self.evaluate(self.source(0), cases)
-            final = self.evaluate(self.source(index), cases) if index else base
+            base = self.evaluate(self.source(0), cases, verify=True)
+            final = self.evaluate(self.source(index), cases, verify=True) if index else base
             diff = [a - b for a, b in zip(final["losses"], base["losses"], strict=True)]
+            if self.task.get("BINARY_LOSS"):
+                result["paired_groups"] = grouped_comparison(cases, base["losses"], final["losses"])
             result.update(baseline=base, candidate=final, paired_delta=statistics.mean(diff),
                           wins=sum(d < 0 for d in diff), ties=diff.count(0),
                           passed=(final["mean"] <= self.task["MAX_MEAN"]

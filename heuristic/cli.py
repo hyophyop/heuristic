@@ -13,7 +13,8 @@ def parser():
     discover.add_argument("run", type=Path)
     discover.add_argument("--assets", type=Path, default=Path.home()/".cache"/"heuristic")
     discover.add_argument("--seed", type=int, default=42)
-    discover.add_argument("--drops", type=int, default=16, help="pen holdout drops per diameter")
+    discover.add_argument("--drops", type=int, default=16, help="pen holdout drops per condition")
+    discover.add_argument("--generations", type=int, default=36, help="pen evolution generations")
     start = commands.add_parser("init", help="snapshot a trusted task and evaluate baseline 0")
     start.add_argument("task", type=Path)
     start.add_argument("run", type=Path)
@@ -40,7 +41,7 @@ def parser():
 def dispatch(args):
     if args.command == "discover":
         from .discover import discover
-        return discover(args.problem, args.run, args.assets, args.seed, args.drops)
+        return discover(args.problem, args.run, args.assets, args.seed, args.drops, args.generations)
     if args.command == "init":
         return init(args.task, args.run, args.budget, args.timeout, args.memory_mb, args.seed)
     with experiment(args.run) as exp:
@@ -61,7 +62,7 @@ def compact(obj):
     if isinstance(obj, list):
         return [compact(v) for v in obj]
     if isinstance(obj, dict):
-        return {k: compact(v) for k, v in obj.items() if k != "losses"}
+        return {k: compact(v) for k, v in obj.items() if k != "losses" or not isinstance(v, list)}
     return obj
 
 
